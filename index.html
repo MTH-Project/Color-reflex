@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Цветовой рефлекс</title>
+<meta name="claude:search" content="Мобильная игра на реакцию и логику в стиле теста Струпа. Нужно быстро нажимать кнопку по цвету или по смыслу слова, правило меняется по ходу игры. Три жизни, счёт и рекорд. Простой тёмный минималистичный интерфейс.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>
+:root{--bg:#10131a;--fg:#f2f4f8;--card:#1b2030;--mut:#8b93a7;--ok:#3ddc84;--bad:#ff5c5c;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f5f9;--fg:#141824;--card:#fff;--mut:#5b6478;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#10131a;--fg:#f2f4f8;--card:#1b2030;--mut:#8b93a7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;padding:16px;gap:12px;max-width:520px;margin:0 auto}
+.top{display:flex;justify-content:space-between;font-size:18px;font-weight:600}
+.rule{background:var(--card);border-radius:14px;padding:12px;text-align:center;font-size:15px;color:var(--mut)}
+.rule b{display:block;font-size:22px;color:var(--fg);margin-top:2px}
+.bar{height:10px;background:var(--card);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--ok);transform-origin:left}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;font-size:clamp(40px,14vw,68px);font-weight:800;letter-spacing:1px;min-height:120px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;color:var(--fg);background:var(--card);border:0;border-radius:16px;padding:20px 8px;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+button:active{transform:scale(.96)}
+.dot{width:20px;height:20px;border-radius:50%}
+.over{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;color:#fff}
+.over h1{margin:0;font-size:32px}
+.over p{margin:0;font-size:18px;color:#c8cddb;max-width:320px}
+.over button{background:#3d7bff;color:#fff;padding:16px 40px;margin-top:8px}
+.flash{animation:f .25s}
+@keyframes f{from{opacity:.2}to{opacity:1}}
+</style>
+</head>
+<body>
+<div class="top"><span id="sc">Счёт: 0</span><span id="lv">❤❤❤</span><span id="bs">Рекорд: 0</span></div>
+<div class="rule">Правило<b id="rl"></b></div>
+<div class="bar"><i id="tb"></i></div>
+<div class="stage" id="st"></div>
+<div class="grid" id="gr"></div>
+<div class="over" id="ov">
+<h1 id="ot">Цветовой рефлекс</h1>
+<p id="od">Правило сверху подсказывает, что искать: ЦВЕТ букв или СМЫСЛ слова. Правило меняется каждые 6 верных ответов. Время на ответ сокращается.</p>
+<button id="go">Играть</button>
+</div>
+<script>
+const C=[{n:"КРАСНЫЙ",c:"#ff4d4d"},{n:"СИНИЙ",c:"#3d8bff"},{n:"ЗЕЛЁНЫЙ",c:"#2ecc71"},{n:"ЖЁЛТЫЙ",c:"#ffd23f"}];
+const $=id=>document.getElementById(id);
+let score=0,lives=3,streak=0,rule="color",limit=2.5,t0=0,ans=0,raf=0,on=false,best=0;
+try{best=+localStorage.getItem("cr_best")||0}catch(e){}
+$("bs").textContent="Рекорд: "+best;
+C.forEach((x,i)=>{
+  const b=document.createElement("button");
+  b.innerHTML='<span class="dot" style="background:'+x.c+'"></span>'+x.n;
+  b.addEventListener("pointerdown",e=>{e.preventDefault();pick(i)});
+  $("gr").appendChild(b);
+});
+function vib(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+function setRule(){
+  $("rl").textContent=rule==="color"?"Нажми ЦВЕТ букв":"Нажми СМЫСЛ слова";
+  $("rl").classList.remove("flash");void $("rl").offsetWidth;$("rl").classList.add("flash");
+}
+function next(){
+  const w=Math.floor(Math.random()*4);
+  let k=Math.floor(Math.random()*4);
+  if(Math.random()<.75&&k===w)k=(k+1+Math.floor(Math.random()*3))%4;
+  const st=$("st");
+  st.textContent=C[w].n;st.style.color=C[k].c;
+  st.classList.remove("flash");void st.offsetWidth;st.classList.add("flash");
+  ans=rule==="color"?k:w;
+  t0=performance.now();
+  cancelAnimationFrame(raf);tick();
+}
+function tick(){
+  if(!on)return;
+  const left=1-(performance.now()-t0)/(limit*1000);
+  $("tb").style.transform="scaleX("+Math.max(left,0)+")";
+  $("tb").style.background=left<.3?"var(--bad)":"var(--ok)";
+  if(left<=0){miss();return}
+  raf=requestAnimationFrame(tick);
+}
+function hud(){
+  $("sc").textContent="Счёт: "+score;
+  $("lv").textContent="❤".repeat(lives)+"♡".repeat(3-lives);
+}
+function pick(i){
+  if(!on)return;
+  if(i===ans){
+    score+=Math.max(1,Math.round((1-(performance.now()-t0)/(limit*1000))*10));
+    streak++;limit=Math.max(.9,limit-.07);
+    if(streak%6===0){rule=rule==="color"?"word":"color";setRule()}
+    hud();next();
+  }else miss();
+}
+function miss(){
+  vib(120);lives--;hud();
+  if(lives<=0){end();return}
+  next();
+}
+function end(){
+  on=false;cancelAnimationFrame(raf);
+  if(score>best){best=score;try{localStorage.setItem("cr_best",best)}catch(e){}}
+  $("bs").textContent="Рекорд: "+best;
+  $("ot").textContent="Игра окончена";
+  $("od").textContent="Счёт: "+score+". Рекорд: "+best+". Верных подряд: "+streak+".";
+  $("go").textContent="Ещё раз";
+  $("ov").style.display="flex";
+}
+$("go").addEventListener("click",()=>{
+  score=0;lives=3;streak=0;rule="color";limit=2.5;on=true;
+  $("ov").style.display="none";setRule();hud();next();
+});
+setRule();
+</script>
+</body>
+</html>
